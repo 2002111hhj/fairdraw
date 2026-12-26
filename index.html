@@ -1,0 +1,2603 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FairDraw — Secret Santa, with the odds shown</title>
+<style>
+  :root {
+    --bg: #FFFFFF;
+    --surface: #F6F7F9;
+    --border: #E3E6EC;
+    --ink: #111827;
+    --muted: #4B5563;
+    --accent: #1D4ED8;
+    --success: #047857;
+    --warning: #B45309;
+    --error: #B91C1C;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-size: 16px;
+    line-height: 1.45;
+    overflow-x: hidden;
+    font-variant-numeric: tabular-nums;
+  }
+  [hidden] { display: none !important; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  a { color: var(--accent); }
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 24px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg);
+    flex-wrap: wrap;
+  }
+  .brand { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  .wordmark { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
+  .tagline { color: var(--muted); font-size: 14px; }
+  .pill {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    border-radius: 999px;
+    padding: 6px 12px;
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .pill.balanced { color: var(--success); }
+  .pill.skew { color: var(--warning); }
+  .pill.impossible { color: var(--error); }
+  .pill.waiting { color: var(--muted); }
+  .status-strip {
+    padding: 8px 24px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 14px;
+    min-height: 36px;
+  }
+  main {
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 20px 24px 32px;
+  }
+  .action-bar {
+    position: sticky;
+    top: 0;
+    z-index: 60;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    justify-content: flex-end;
+    padding: 8px 0 10px;
+    margin-bottom: 12px;
+    background: rgba(255, 255, 255, 0.96);
+    border-bottom: 1px solid var(--border);
+    backdrop-filter: blur(6px);
+  }
+  .action-bar .btn { min-width: 150px; }
+  .layout {
+    display: grid;
+    grid-template-columns: 340px minmax(0, 1fr);
+    gap: 20px;
+    align-items: start;
+  }
+  .rail {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    min-width: 0;
+  }
+  .content {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .rail-section { margin-bottom: 18px; }
+  .rail-section:last-child { margin-bottom: 0; }
+  .rail-section h3 { font-size: 15px; margin: 0 0 8px; }
+  .list-item {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 8px;
+    margin-bottom: 8px;
+    min-width: 0;
+  }
+  .person-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) auto;
+    gap: 6px;
+    align-items: center;
+    padding: 6px;
+  }
+  .person-row .input {
+    padding: 6px 8px;
+    font-size: 13px;
+    min-width: 0;
+  }
+  .person-row .name-input { min-width: 0; }
+  .person-row .note-input { min-width: 0; }
+  .exclusion-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 140px auto;
+    gap: 6px;
+    align-items: center;
+  }
+  .exclusion-row > span { overflow-wrap: anywhere; font-size: 14px; }
+  .exclusion-row select { min-width: 132px; }
+  .add-row { display: flex; gap: 8px; margin-top: 8px; }
+  .add-row .input { flex: 1; min-width: 0; }
+  .add-excl { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; margin-top: 8px; }
+  .add-excl .full { grid-column: 1 / -1; }
+  .input, select {
+    width: 100%;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    background: var(--bg);
+    min-width: 0;
+  }
+  .proof-input {
+    width: 100%;
+    min-height: 96px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px;
+    background: var(--bg);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12px;
+    resize: vertical;
+  }
+  .btn {
+    border: 1px solid var(--border);
+    background: var(--bg);
+    border-radius: 8px;
+    padding: 9px 12px;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 14px;
+    white-space: nowrap;
+  }
+  .btn:hover { background: var(--surface); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #FFFFFF; }
+  .btn.primary:hover { opacity: 0.94; }
+  .btn.tiny { padding: 5px 8px; font-size: 12px; }
+  .btn.danger { color: var(--error); }
+  .btn.ghost { background: var(--bg); }
+  .button-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .button-grid .full { grid-column: 1 / -1; }
+  .big-numbers {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .big-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px;
+    min-width: 0;
+  }
+  .big-label { font-size: 13px; color: var(--muted); }
+  .big-value {
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+    margin-top: 4px;
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+  }
+  .big-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .chart-card {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    min-width: 0;
+  }
+  .tabs {
+    display: flex;
+    gap: 8px;
+    border-bottom: 1px solid var(--border);
+    margin: -4px -4px 16px;
+    padding: 0 4px 12px;
+    flex-wrap: wrap;
+  }
+  .tabs button {
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    padding: 8px 12px;
+    color: var(--muted);
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 14px;
+  }
+  .tabs button.active {
+    background: var(--surface);
+    border-color: var(--border);
+    color: var(--ink);
+  }
+  .chart-scroll-wrap { position: relative; min-width: 0; }
+  .chart-scroll { overflow-x: auto; width: 100%; }
+  .chart-scroll svg { display: block; }
+  .chart-scroll-wrap::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 28px;
+    background: linear-gradient(to right, rgba(255,255,255,0), #FFFFFF);
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+  }
+  .scroll-hint {
+    display: none;
+    position: absolute;
+    right: 8px;
+    top: 8px;
+    background: rgba(17, 24, 39, 0.82);
+    color: #FFFFFF;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 7px;
+    border-radius: 999px;
+    pointer-events: none;
+  }
+  .chart-note { color: var(--muted); font-size: 13px; margin-top: 10px; }
+  .prompt {
+    background: var(--surface);
+    border: 1px dashed var(--border);
+    border-radius: 12px;
+    padding: 24px;
+    color: var(--muted);
+  }
+  .impossible-card {
+    border: 1px solid var(--error);
+    background: var(--surface);
+    border-radius: 12px;
+    padding: 14px;
+  }
+  .fix-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .muted { color: var(--muted); }
+  .locked-panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    min-width: 0;
+  }
+  .locked-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+  }
+  .locked-head h2 { margin: 0; font-size: 20px; }
+  .locked-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .receipt-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin: 8px 0;
+  }
+  .receipt-code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 15px;
+    font-weight: 700;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 10px;
+  }
+  .receipt-full {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12px;
+    line-height: 1.5;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    word-break: break-word;
+    flex: 1 1 420px;
+    min-width: 0;
+  }
+  .table-wrap { overflow-x: auto; width: 100%; margin-top: 12px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; border-bottom: 1px solid var(--border); padding: 8px 6px; vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; }
+  .link-text {
+    max-width: 280px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    display: inline-block;
+    vertical-align: middle;
+  }
+  .tooltip {
+    position: fixed;
+    z-index: 100;
+    background: var(--ink);
+    color: #FFFFFF;
+    padding: 10px 12px;
+    border-radius: 8px;
+    font-size: 13px;
+    line-height: 1.35;
+    pointer-events: none;
+    max-width: 290px;
+  }
+  .algo-summary {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .algo-summary > div {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+  }
+  .algo-summary .big-small { font-size: 20px; font-weight: 700; margin-top: 2px; }
+  .reveal-screen { max-width: 760px; margin: 40px auto; padding: 0 20px; }
+  .reveal-card {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 24px;
+  }
+  .reveal-card h1 { font-size: 28px; margin: 0 0 8px; letter-spacing: -0.02em; }
+  .reveal-form { display: flex; gap: 8px; margin-top: 18px; flex-wrap: wrap; }
+  .reveal-form .input { flex: 1; min-width: 180px; font-size: 18px; letter-spacing: 0.12em; text-align: center; }
+  .inline-error {
+    color: var(--error);
+    font-weight: 600;
+    margin-top: 12px;
+    font-size: 14px;
+  }
+  .reveal-result {
+    margin-top: 18px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+  }
+  .reveal-result h2 { margin: 0 0 8px; font-size: 20px; }
+  .verify-ok { color: var(--success); font-weight: 700; }
+  .verify-bad { color: var(--error); font-weight: 700; }
+  .matrix-cell.max-cell { stroke: #111827 !important; stroke-width: 2.5 !important; stroke-linejoin: round; }
+  footer {
+    margin-top: 28px;
+    color: var(--muted);
+    font-size: 13px;
+    border-top: 1px solid var(--border);
+    padding-top: 16px;
+  }
+  footer p { margin: 4px 0; }
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: 1fr; }
+    .content { order: 1; }
+    .rail { order: 2; }
+    .big-numbers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .topbar { padding: 12px 16px; }
+    .status-strip { padding: 8px 16px; }
+    main { padding: 16px; }
+    .algo-summary { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 560px) {
+    .action-bar {
+      justify-content: stretch;
+      flex-wrap: nowrap;
+      padding: 8px 0;
+    }
+    .action-bar .btn {
+      flex: 1 1 0;
+      min-width: 0;
+      padding: 9px 8px;
+    }
+    .big-numbers { grid-template-columns: 1fr 1fr; }
+    .person-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
+    .exclusion-row { grid-template-columns: 1fr; }
+    .exclusion-row select { min-width: 0; }
+    .add-excl { grid-template-columns: 1fr; }
+    .button-grid { grid-template-columns: 1fr; }
+    .tabs {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+    }
+    .tabs::-webkit-scrollbar { display: none; }
+    .tabs button { flex: 0 0 auto; }
+    .chart-scroll-wrap::after { opacity: 1; }
+    .scroll-hint { display: block; }
+  }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="wordmark">FairDraw</div>
+    <div class="tagline">Secret Santa, with the odds shown.</div>
+  </div>
+  <div class="pill waiting" id="statusPill">Waiting</div>
+</header>
+<div class="status-strip" id="statusStrip">Ready.</div>
+
+<main id="appMain">
+  <div class="action-bar" id="actionBar">
+    <button type="button" class="btn primary" data-action="audit">Run fairness audit</button>
+    <button type="button" class="btn" data-action="lock">Lock draw</button>
+  </div>
+  <div class="layout">
+    <aside class="rail" id="controlRail"></aside>
+    <section class="content">
+      <div id="impossibleBanner"></div>
+      <div class="big-numbers" id="bigNumbers"></div>
+      <div id="lockedPanel" class="locked-panel" hidden></div>
+      <div class="chart-card">
+        <div class="tabs" id="chartTabs">
+          <button type="button" data-tab="matrix">Probability matrix</button>
+          <button type="button" data-tab="deviation">Pair deviation</button>
+          <button type="button" data-tab="algorithm">Algorithm check</button>
+        </div>
+        <div id="chartArea"></div>
+      </div>
+      <div class="locked-panel" id="verifyPanel">
+        <div class="locked-head">
+          <h2>Verify a receipt</h2>
+        </div>
+        <p class="muted" style="font-size:13px; margin:0 0 8px;">Paste the proof JSON from the organizer to recompute the SHA-256 commitment.</p>
+        <textarea id="proofInput" class="proof-input" placeholder='{"draw":{...},"budget":35,"salt":"...","sha256":"..."}'></textarea>
+        <div class="receipt-row">
+          <button type="button" class="btn" id="verifyProofBtn">Verify receipt</button>
+          <span id="verifyResult" class="muted"></span>
+        </div>
+      </div>
+    </section>
+  </div>
+  <footer>
+    <p>Client-side guarantee: unbiased draw and a verifiable receipt. Players cannot peek at each other; the organizer who runs this page can.</p>
+    <p>Built by AZU</p>
+  </footer>
+</main>
+
+<div id="chartTooltip" class="tooltip" hidden></div>
+<div id="revealScreen" class="reveal-screen" hidden></div>
+
+<script>
+(function () {
+  'use strict';
+
+  // Seed data.
+  const DEFAULT_PEOPLE = [
+    { name: 'Maya', note: 'Tea, notebooks, anything green' },
+    { name: 'Leo', note: 'Espresso beans, board games' },
+    { name: 'Priya', note: 'Cozy socks, sci-fi novels' },
+    { name: 'Sam', note: 'Running gear, dark chocolate' },
+    { name: 'Noah', note: 'Puzzle books, houseplants' },
+    { name: 'Chloe', note: 'Stationery, baking tools' },
+    { name: 'Ben', note: 'Vinyl records, kitchen gadgets' },
+    { name: 'Zoe', note: 'Art prints, herbal tea' }
+  ];
+  const DEFAULT_EXCLUSIONS = [
+    { a: 'Maya', b: 'Leo', reason: 'couple' },
+    { a: 'Priya', b: 'Sam', reason: 'couple' },
+    { a: 'Noah', b: 'Chloe', reason: 'last-year' },
+    { a: 'Ben', b: 'Zoe', reason: 'last-year' },
+    { a: 'Maya', b: 'Priya', reason: 'roommates' }
+  ];
+  const LOCK_KEY = 'fairdraw.locked.v1';
+
+  // ---------- Utilities ----------
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]);
+    });
+  }
+  function escAttr(s) { return esc(s); }
+  function formatInt(x) {
+    if (x == null || !isFinite(x)) return '—';
+    return Number(x).toLocaleString('en-US');
+  }
+  function popcount(x) {
+    let c = 0;
+    while (x) { x &= x - 1; c++; }
+    return c;
+  }
+  function factorial(n) {
+    let r = 1;
+    for (let i = 2; i <= n; i++) r *= i;
+    return r;
+  }
+  function shuffleIndices(n, rng) {
+    const a = new Array(n);
+    for (let i = 0; i < n; i++) a[i] = i;
+    for (let i = n - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      const t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+  function randomHex(bytes) {
+    const arr = new Uint8Array(bytes);
+    if (window.crypto && crypto.getRandomValues) {
+      crypto.getRandomValues(arr);
+    } else {
+      for (let i = 0; i < bytes; i++) arr[i] = Math.floor(Math.random() * 256);
+    }
+    let out = '';
+    for (let i = 0; i < arr.length; i++) out += arr[i].toString(16).padStart(2, '0');
+    return out;
+  }
+  function cryptoRandom() {
+    if (window.crypto && crypto.getRandomValues) {
+      const arr = new Uint32Array(1);
+      crypto.getRandomValues(arr);
+      return arr[0] / 4294967296;
+    }
+    return Math.random();
+  }
+  function b64EncodeUnicode(str) {
+    const bytes = new TextEncoder().encode(str);
+    let bin = '';
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin);
+  }
+  function b64DecodeUnicode(b64) {
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder().decode(bytes);
+  }
+  function bytesToBase64Url(bytes) {
+    let bin = '';
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+  }
+  function base64UrlToBytes(s) {
+    let str = String(s || '').replace(/-/g, '+').replace(/_/g, '/');
+    while (str.length % 4) str += '=';
+    const bin = atob(str);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return bytes;
+  }
+  function ci95(p, N) {
+    if (!N || N <= 0) return { lo: 0, hi: 1 };
+    const se = Math.sqrt(Math.max(0, p * (1 - p) / N));
+    return { lo: Math.max(0, p - 1.96 * se), hi: Math.min(1, p + 1.96 * se) };
+  }
+  function reasonLabel(r) {
+    if (r === 'couple') return 'Couple';
+    if (r === 'roommates') return 'Roommates';
+    if (r === 'last-year') return 'Last year';
+    return 'Other';
+  }
+  async function copyText(text, btn) {
+    let ok = false;
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text);
+        ok = true;
+      }
+    } catch (e) { ok = false; }
+    if (!ok) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+    }
+    if (btn) {
+      const old = btn.textContent;
+      btn.textContent = 'Copied';
+      setTimeout(function () { btn.textContent = old; }, 1200);
+    }
+  }
+
+  // ---------- SHA-256, pure JS ----------
+  function sha256(message) {
+    const K = [
+      0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+      0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+      0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+      0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+      0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+      0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+      0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+      0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+    ];
+    const H = [
+      0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
+      0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19
+    ];
+    function rotr(x, n) { return (x >>> n) | (x << (32 - n)); }
+
+    const bytes = [];
+    for (let i = 0; i < message.length; i++) {
+      let c = message.charCodeAt(i);
+      if (c < 0x80) {
+        bytes.push(c);
+      } else if (c < 0x800) {
+        bytes.push(0xC0 | (c >> 6), 0x80 | (c & 0x3F));
+      } else if (c < 0xD800 || c >= 0xE000) {
+        bytes.push(0xE0 | (c >> 12), 0x80 | ((c >> 6) & 0x3F), 0x80 | (c & 0x3F));
+      } else {
+        i++;
+        const next = message.charCodeAt(i);
+        const cp = 0x10000 + (((c & 0x3FF) << 10) | (next & 0x3FF));
+        bytes.push(0xF0 | (cp >> 18), 0x80 | ((cp >> 12) & 0x3F), 0x80 | ((cp >> 6) & 0x3F), 0x80 | (cp & 0x3F));
+      }
+    }
+    const bitLen = bytes.length * 8;
+    bytes.push(0x80);
+    while (bytes.length % 64 !== 56) bytes.push(0);
+    const high = Math.floor(bitLen / 0x100000000);
+    const low = bitLen >>> 0;
+    bytes.push((high >>> 24) & 255, (high >>> 16) & 255, (high >>> 8) & 255, high & 255);
+    bytes.push((low >>> 24) & 255, (low >>> 16) & 255, (low >>> 8) & 255, low & 255);
+
+    for (let chunk = 0; chunk < bytes.length; chunk += 64) {
+      const w = new Array(64);
+      for (let i = 0; i < 16; i++) {
+        w[i] = ((bytes[chunk + i * 4] << 24) |
+                (bytes[chunk + i * 4 + 1] << 16) |
+                (bytes[chunk + i * 4 + 2] << 8) |
+                bytes[chunk + i * 4 + 3]) >>> 0;
+      }
+      for (let i = 16; i < 64; i++) {
+        const s0 = (rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >>> 3)) >>> 0;
+        const s1 = (rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >>> 10)) >>> 0;
+        w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+      }
+      let a = H[0], b = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
+      for (let i = 0; i < 64; i++) {
+        const S1 = (rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25)) >>> 0;
+        const ch = ((e & f) ^ ((~e) & g)) >>> 0;
+        const temp1 = (h + S1 + ch + K[i] + w[i]) >>> 0;
+        const S0 = (rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22)) >>> 0;
+        const maj = ((a & b) ^ (a & c) ^ (b & c)) >>> 0;
+        const temp2 = (S0 + maj) >>> 0;
+        h = g; g = f; f = e; e = (d + temp1) >>> 0;
+        d = c; c = b; b = a; a = (temp1 + temp2) >>> 0;
+      }
+      H[0] = (H[0] + a) >>> 0;
+      H[1] = (H[1] + b) >>> 0;
+      H[2] = (H[2] + c) >>> 0;
+      H[3] = (H[3] + d) >>> 0;
+      H[4] = (H[4] + e) >>> 0;
+      H[5] = (H[5] + f) >>> 0;
+      H[6] = (H[6] + g) >>> 0;
+      H[7] = (H[7] + h) >>> 0;
+    }
+    let out = '';
+    for (let i = 0; i < 8; i++) out += H[i].toString(16).padStart(8, '0');
+    return out;
+  }
+
+  // ---------- Reveal crypto ----------
+  function keystreamXor(bytes, code) {
+    const key = String(code || '').trim().toUpperCase();
+    const out = new Uint8Array(bytes.length);
+    let blockHex = sha256('FairDraw-keystream|' + key);
+    let offset = 0;
+    while (offset < bytes.length) {
+      for (let i = 0; i < 32 && offset < bytes.length; i++, offset++) {
+        const b = parseInt(blockHex.slice(i * 2, i * 2 + 2), 16);
+        out[offset] = bytes[offset] ^ b;
+      }
+      blockHex = sha256(blockHex);
+    }
+    return out;
+  }
+  function encryptReveal(plaintext, code) {
+    const bytes = new TextEncoder().encode(plaintext);
+    return bytesToBase64Url(keystreamXor(bytes, code));
+  }
+  function decryptReveal(cipherB64, code) {
+    const bytes = base64UrlToBytes(cipherB64);
+    return new TextDecoder().decode(keystreamXor(bytes, code));
+  }
+  function revealChecksum(data) {
+    const payload = {
+      giver: data.giver,
+      receiver: data.receiver,
+      budget: data.budget,
+      wishlist: data.wishlist,
+      receipt: data.receipt
+    };
+    return sha256('FairDraw-check|' + JSON.stringify(payload));
+  }
+
+  // ---------- Graph and feasibility ----------
+  function normalizePeople(people) {
+    if (!Array.isArray(people)) return [];
+    return people.map(function (p) {
+      if (typeof p === 'string') return p;
+      return p && p.name != null ? String(p.name) : '';
+    }).map(function (s) { return s.trim(); }).filter(Boolean);
+  }
+  function normalizeExclusions(exclusions) {
+    if (!Array.isArray(exclusions)) return [];
+    return exclusions.map(function (e) {
+      if (Array.isArray(e)) return { a: e[0], b: e[1], reason: 'other' };
+      if (e && typeof e === 'object') {
+        return {
+          a: e.a != null ? e.a : e.giver,
+          b: e.b != null ? e.b : e.receiver,
+          reason: e.reason || 'other'
+        };
+      }
+      return null;
+    }).filter(function (e) {
+      return e && e.a && e.b && String(e.a) !== String(e.b);
+    }).map(function (e) {
+      return { a: String(e.a).trim(), b: String(e.b).trim(), reason: e.reason || 'other' };
+    });
+  }
+  function buildAllowed(people, exclusions) {
+    const names = normalizePeople(people);
+    const ex = normalizeExclusions(exclusions);
+    const n = names.length;
+    const index = new Map();
+    names.forEach(function (name, i) { if (!index.has(name)) index.set(name, i); });
+    const excluded = new Set();
+    ex.forEach(function (e) {
+      if (index.has(e.a) && index.has(e.b)) {
+        const i = index.get(e.a);
+        const j = index.get(e.b);
+        if (i !== j) {
+          excluded.add(i + ',' + j);
+          excluded.add(j + ',' + i);
+        }
+      }
+    });
+    const allowed = [];
+    for (let i = 0; i < n; i++) {
+      const row = [];
+      for (let j = 0; j < n; j++) {
+        row.push(i !== j && !excluded.has(i + ',' + j));
+      }
+      allowed.push(row);
+    }
+    return { n: n, names: names, allowed: allowed, index: index, excluded: excluded };
+  }
+
+  function maxMatching(people, exclusions) {
+    const g = buildAllowed(people, exclusions);
+    const n = g.n;
+    const names = g.names;
+    const allowed = g.allowed;
+    const matchG = new Array(n).fill(-1);
+    const matchR = new Array(n).fill(-1);
+
+    function dfs(i, seen) {
+      for (let j = 0; j < n; j++) {
+        if (!allowed[i][j] || seen[j]) continue;
+        seen[j] = true;
+        if (matchR[j] === -1 || dfs(matchR[j], seen)) {
+          matchR[j] = i;
+          matchG[i] = j;
+          return true;
+        }
+      }
+      return false;
+    }
+
+    let size = 0;
+    for (let i = 0; i < n; i++) {
+      const seen = new Array(n).fill(false);
+      if (dfs(i, seen)) size++;
+    }
+    return {
+      size: size,
+      perfect: size === n,
+      matchG: matchG,
+      matchR: matchR,
+      names: names,
+      allowed: allowed
+    };
+  }
+
+  function hallWitness(people, exclusions) {
+    const m = maxMatching(people, exclusions);
+    const n = m.names.length;
+    if (m.perfect) {
+      return { feasible: true, size: m.size, S: [], T: [], matching: m };
+    }
+    const allowed = m.allowed;
+    const matchG = m.matchG;
+    const matchR = m.matchR;
+    const S = new Set();
+    const T = new Set();
+    const queue = [];
+    for (let i = 0; i < n; i++) {
+      if (matchG[i] === -1) {
+        S.add(i);
+        queue.push(i);
+      }
+    }
+    let head = 0;
+    while (head < queue.length) {
+      const i = queue[head++];
+      for (let j = 0; j < n; j++) {
+        if (allowed[i][j] && !T.has(j)) {
+          T.add(j);
+          const g = matchR[j];
+          if (g !== -1 && !S.has(g)) {
+            S.add(g);
+            queue.push(g);
+          }
+        }
+      }
+    }
+    return {
+      feasible: false,
+      size: m.size,
+      S: Array.from(S).map(function (i) { return m.names[i]; }),
+      T: Array.from(T).map(function (j) { return m.names[j]; }),
+      matching: m
+    };
+  }
+
+  // ---------- Exact subset DP marginals ----------
+  function computeRemDP(allowed, n) {
+    const full = (1 << n) - 1;
+    const dp = new Float64Array(full + 1);
+    dp[full] = 1;
+    for (let mask = full - 1; mask >= 0; mask--) {
+      const k = popcount(mask);
+      if (k >= n) continue;
+      let sum = 0;
+      for (let j = 0; j < n; j++) {
+        if (!(mask & (1 << j)) && allowed[k][j]) {
+          sum += dp[mask | (1 << j)];
+        }
+      }
+      dp[mask] = sum;
+    }
+    return dp;
+  }
+
+  function computeExactMarginals(allowed, n) {
+    if (n > 12) return null;
+    const full = (1 << n) - 1;
+    const dp = computeRemDP(allowed, n);
+    const total = dp[0];
+    const probs = [];
+    for (let i = 0; i < n; i++) probs.push(new Array(n).fill(0));
+    if (total <= 0) {
+      return { probs: probs, validCount: 0, acceptance: 0, dp: dp };
+    }
+
+    const fwd = new Float64Array(full + 1);
+    fwd[0] = 1;
+    for (let mask = 0; mask < full; mask++) {
+      const k = popcount(mask);
+      if (k >= n) continue;
+      const v = fwd[mask];
+      if (v === 0) continue;
+      for (let j = 0; j < n; j++) {
+        if (!(mask & (1 << j)) && allowed[k][j]) {
+          fwd[mask | (1 << j)] += v;
+        }
+      }
+    }
+
+    for (let mask = 0; mask < full; mask++) {
+      const k = popcount(mask);
+      if (k >= n) continue;
+      const f = fwd[mask];
+      if (f === 0) continue;
+      for (let j = 0; j < n; j++) {
+        if (!(mask & (1 << j)) && allowed[k][j]) {
+          const ways = f * dp[mask | (1 << j)];
+          if (ways) probs[k][j] += ways;
+        }
+      }
+    }
+
+    for (let i = 0; i < n; i++) {
+      for (let j = 0; j < n; j++) {
+        probs[i][j] /= total;
+      }
+    }
+    return {
+      probs: probs,
+      validCount: total,
+      acceptance: total / factorial(n),
+      dp: dp
+    };
+  }
+
+  function exactMarginals(people, exclusions) {
+    const g = buildAllowed(people, exclusions);
+    const n = g.n;
+    if (n === 0) return [];
+    if (n > 12) return null;
+    const res = computeExactMarginals(g.allowed, n);
+    const matrix = res.probs;
+    matrix.probs = matrix;
+    matrix.validCount = res.validCount;
+    matrix.acceptance = res.acceptance;
+    matrix.n = n;
+    matrix.names = g.names.slice();
+    matrix.allowed = g.allowed.map(function (r) { return r.slice(); });
+    return matrix;
+  }
+
+  function sampleFromDP(names, allowed, dp, rng) {
+    const n = names.length;
+    if (!dp || dp[0] <= 0) return null;
+    const result = new Array(n);
+    let mask = 0;
+    for (let k = 0; k < n; k++) {
+      const candidates = [];
+      let total = 0;
+      for (let j = 0; j < n; j++) {
+        if (!(mask & (1 << j)) && allowed[k][j]) {
+          const w = dp[mask | (1 << j)];
+          if (w > 0) {
+            candidates.push([j, w]);
+            total += w;
+          }
+        }
+      }
+      if (total <= 0) return null;
+      let r = rng() * total;
+      let chosen = candidates[candidates.length - 1][0];
+      for (let c = 0; c < candidates.length; c++) {
+        const j = candidates[c][0];
+        const w = candidates[c][1];
+        if (r < w) { chosen = j; break; }
+        r -= w;
+      }
+      result[k] = chosen;
+      mask |= (1 << chosen);
+    }
+    return result;
+  }
+
+  // ---------- Uniform sampler ----------
+  function createUniformSampler(people, exclusions, rng) {
+    const r = typeof rng === 'function' ? rng : Math.random;
+    const names = normalizePeople(people);
+    const ex = normalizeExclusions(exclusions);
+    const g = buildAllowed(names, ex);
+    const n = g.n;
+    const allowed = g.allowed;
+
+    if (n === 0) {
+      return {
+        n: 0, names: [], allowed: [], mode: 'impossible',
+        validCount: 0, acceptance: null, dp: null,
+        get attempts() { return 0; },
+        get accepted() { return 0; },
+        get liveAcceptance() { return null; },
+        sampleIndices: function () { return null; }
+      };
+    }
+
+    let validCount = null;
+    let acceptance = null;
+    let mode = 'rejection';
+    let dp = null;
+
+    if (n <= 12) {
+      dp = computeRemDP(allowed, n);
+      validCount = dp[0];
+      acceptance = validCount / factorial(n);
+      if (validCount === 0) mode = 'impossible';
+      else if (acceptance < 0.02) mode = 'dp';
+    } else {
+      const m = maxMatching(names, ex);
+      if (!m.perfect) mode = 'impossible';
+    }
+
+    let attempts = 0;
+    let accepted = 0;
+
+    function sampleIndices() {
+      if (mode === 'impossible') return null;
+      if (mode === 'dp') {
+        return sampleFromDP(names, allowed, dp, r);
+      }
+      while (true) {
+        attempts++;
+        const perm = shuffleIndices(n, r);
+        let ok = true;
+        for (let i = 0; i < n; i++) {
+          if (!allowed[i][perm[i]]) { ok = false; break; }
+        }
+        if (ok) {
+          accepted++;
+          return perm;
+        }
+      }
+    }
+
+    return {
+      n: n,
+      names: names,
+      allowed: allowed,
+      mode: mode,
+      validCount: validCount,
+      acceptance: acceptance,
+      dp: dp,
+      get attempts() { return attempts; },
+      get accepted() { return accepted; },
+      get liveAcceptance() {
+        if (acceptance != null) return acceptance;
+        return attempts > 0 ? accepted / attempts : null;
+      },
+      sampleIndices: sampleIndices
+    };
+  }
+
+  function uniformSample(people, exclusions, rng) {
+    const s = createUniformSampler(people, exclusions, rng);
+    const idx = s.sampleIndices();
+    if (!idx) return null;
+    return idx.map(function (j) { return s.names[j]; });
+  }
+
+  // ---------- Naive sampler (biased randomized backtracking) ----------
+  function createNaiveSampler(people, exclusions, rng) {
+    const r = typeof rng === 'function' ? rng : Math.random;
+    const names = normalizePeople(people);
+    const ex = normalizeExclusions(exclusions);
+    const g = buildAllowed(names, ex);
+    const n = g.n;
+    const allowed = g.allowed;
+
+    function sampleIndices() {
+      if (n === 0) return [];
+      const used = new Array(n).fill(false);
+      const assign = new Array(n);
+
+      function backtrack(i) {
+        if (i === n) return true;
+        const candidates = [];
+        for (let j = 0; j < n; j++) {
+          if (allowed[i][j] && !used[j]) candidates.push(j);
+        }
+        for (let k = candidates.length - 1; k > 0; k--) {
+          const q = Math.floor(r() * (k + 1));
+          const t = candidates[k];
+          candidates[k] = candidates[q];
+          candidates[q] = t;
+        }
+        for (let k = 0; k < candidates.length; k++) {
+          const j = candidates[k];
+          used[j] = true;
+          assign[i] = j;
+          if (backtrack(i + 1)) return true;
+          used[j] = false;
+        }
+        return false;
+      }
+
+      return backtrack(0) ? assign.slice() : null;
+    }
+
+    return { n: n, names: names, allowed: allowed, sampleIndices: sampleIndices };
+  }
+
+  function naiveSample(people, exclusions, rng) {
+    const s = createNaiveSampler(people, exclusions, rng);
+    const idx = s.sampleIndices();
+    if (!idx) return null;
+    return idx.map(function (j) { return s.names[j]; });
+  }
+
+  // ---------- Audit ----------
+  function buildAuditResult(names, allowed, counts, draws, opts) {
+    opts = opts || {};
+    const n = names.length;
+    const safeCounts = counts || (function () {
+      const out = [];
+      for (let i = 0; i < n; i++) out.push(new Array(n).fill(0));
+      return out;
+    })();
+    const probs = opts.exactProbs
+      ? opts.exactProbs.map(function (row) { return row.slice(); })
+      : safeCounts.map(function (row) {
+          return row.map(function (c) { return draws ? c / draws : 0; });
+        });
+
+    const equalShare = n > 1 ? 1 / (n - 1) : 0;
+    let maxProb = 0;
+    let maxDeviation = 0;
+    for (let i = 0; i < n; i++) {
+      for (let j = 0; j < n; j++) {
+        if (allowed[i][j]) {
+          const p = probs[i][j];
+          if (p > maxProb) maxProb = p;
+          const d = Math.abs(p - equalShare);
+          if (d > maxDeviation) maxDeviation = d;
+        }
+      }
+    }
+
+    const out = {
+      n: n,
+      names: names.slice(),
+      allowed: allowed.map(function (r) { return r.slice(); }),
+      draws: draws,
+      counts: safeCounts,
+      probs: probs,
+      maxProb: maxProb,
+      equalShare: equalShare,
+      maxDeviation: maxDeviation,
+      validCount: opts.validCount != null ? opts.validCount : null,
+      acceptance: opts.acceptance != null ? opts.acceptance : null,
+      mode: opts.mode || 'rejection',
+      exact: !!opts.exact
+    };
+
+    if (opts.naiveCounts) {
+      const naiveProbs = opts.naiveCounts.map(function (row) {
+        return row.map(function (c) { return draws ? c / draws : 0; });
+      });
+      let naiveMaxDeviation = 0;
+      for (let i = 0; i < n; i++) {
+        for (let j = 0; j < n; j++) {
+          if (allowed[i][j]) {
+            const d = Math.abs(naiveProbs[i][j] - equalShare);
+            if (d > naiveMaxDeviation) naiveMaxDeviation = d;
+          }
+        }
+      }
+      out.naiveCounts = opts.naiveCounts;
+      out.naiveProbs = naiveProbs;
+      out.naiveMaxDeviation = naiveMaxDeviation;
+    }
+    return out;
+  }
+
+  function runAuditSync(people, exclusions, opts) {
+    opts = opts || {};
+    const draws = opts.draws != null ? opts.draws : 2000;
+    const rng = typeof opts.rng === 'function' ? opts.rng : Math.random;
+    const names = normalizePeople(people);
+    const ex = normalizeExclusions(exclusions);
+    const n = names.length;
+    if (n === 0) return null;
+
+    const g = buildAllowed(names, ex);
+
+    if (n <= 12) {
+      const exact = computeExactMarginals(g.allowed, n);
+      if (!exact || exact.validCount <= 0) return null;
+
+      let naiveCounts = null;
+      if (opts.includeNaive) {
+        const ns = createNaiveSampler(names, ex, rng);
+        naiveCounts = [];
+        for (let i = 0; i < n; i++) naiveCounts.push(new Array(n).fill(0));
+        for (let d = 0; d < draws; d++) {
+          const assign = ns.sampleIndices();
+          if (!assign) break;
+          for (let i = 0; i < n; i++) naiveCounts[i][assign[i]]++;
+        }
+      }
+
+      return buildAuditResult(names, g.allowed, null, draws, {
+        exact: true,
+        exactProbs: exact.probs,
+        validCount: exact.validCount,
+        acceptance: exact.acceptance,
+        mode: 'exact',
+        naiveCounts: naiveCounts
+      });
+    }
+
+    const sampler = createUniformSampler(names, ex, rng);
+    if (sampler.mode === 'impossible') return null;
+
+    const counts = [];
+    for (let i = 0; i < n; i++) counts.push(new Array(n).fill(0));
+    for (let d = 0; d < draws; d++) {
+      const assign = sampler.sampleIndices();
+      if (!assign) break;
+      for (let i = 0; i < n; i++) counts[i][assign[i]]++;
+    }
+
+    let naiveCounts = null;
+    if (opts.includeNaive) {
+      const ns = createNaiveSampler(names, ex, rng);
+      naiveCounts = [];
+      for (let i = 0; i < n; i++) naiveCounts.push(new Array(n).fill(0));
+      for (let d = 0; d < draws; d++) {
+        const assign = ns.sampleIndices();
+        if (!assign) break;
+        for (let i = 0; i < n; i++) naiveCounts[i][assign[i]]++;
+      }
+    }
+
+    let acceptance = sampler.acceptance;
+    if (acceptance == null) {
+      const attempts = sampler.attempts;
+      const accepted = sampler.accepted;
+      acceptance = attempts > 0 ? accepted / attempts : null;
+    }
+
+    return buildAuditResult(names, sampler.allowed, counts, draws, {
+      validCount: sampler.validCount,
+      acceptance: acceptance,
+      mode: sampler.mode,
+      naiveCounts: naiveCounts
+    });
+  }
+
+  // ---------- App state ----------
+  const DEFAULT_STATE = function () {
+    return {
+      people: DEFAULT_PEOPLE.map(function (p) { return { name: p.name, note: p.note }; }),
+      exclusions: DEFAULT_EXCLUSIONS.map(function (e) { return { a: e.a, b: e.b, reason: e.reason }; }),
+      budget: 35,
+      audit: null,
+      locked: null,
+      impossible: null,
+      activeTab: 'matrix',
+      auditing: false,
+      witness: null,
+      liveAcceptance: null
+    };
+  };
+
+  let state = DEFAULT_STATE();
+  let auditToken = 0;
+  let currentReveal = null;
+
+  // ---------- Locked persistence ----------
+  function saveLockedState() {
+    try {
+      if (state.locked) localStorage.setItem(LOCK_KEY, JSON.stringify(state.locked));
+    } catch (e) {}
+  }
+  function clearLockedStorage() {
+    try { localStorage.removeItem(LOCK_KEY); } catch (e) {}
+  }
+  function clearLockedState(skipRender) {
+    state.locked = null;
+    clearLockedStorage();
+    if (!skipRender) renderLockedPanel();
+  }
+  function restoreLockedState() {
+    try {
+      const raw = localStorage.getItem(LOCK_KEY);
+      if (!raw) return;
+      const obj = JSON.parse(raw);
+      if (obj && obj.rows && (obj.sha256 || obj.receipt)) {
+        if (!obj.sha256) obj.sha256 = obj.receipt;
+        if (!obj.receipt) obj.receipt = obj.sha256;
+        state.locked = obj;
+      }
+    } catch (e) {}
+  }
+
+  // ---------- DOM helpers ----------
+  function setStatusStrip(text) {
+    const el = document.getElementById('statusStrip');
+    if (el) el.textContent = text;
+  }
+  function hideTooltip() {
+    const tt = document.getElementById('chartTooltip');
+    if (tt) { tt.hidden = true; tt.innerHTML = ''; }
+  }
+  function sanitizeState() {
+    state.people = (state.people || []).filter(function (p) {
+      return p && p.name != null && String(p.name).trim() !== '';
+    }).map(function (p) {
+      return { name: String(p.name).trim(), note: p.note != null ? String(p.note) : '' };
+    });
+    const names = new Set(state.people.map(function (p) { return p.name; }));
+    state.exclusions = (state.exclusions || []).filter(function (e) {
+      return e && names.has(e.a) && names.has(e.b) && e.a !== e.b;
+    });
+    const seen = new Set();
+    state.exclusions = state.exclusions.filter(function (e) {
+      const k = [e.a, e.b].sort().join('|');
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+    const b = Number(state.budget);
+    state.budget = isFinite(b) && b >= 0 ? b : 35;
+  }
+
+  // ---------- Heatmap ----------
+  function mixRgb(a, b, t) {
+    const u = Math.max(0, Math.min(1, t));
+    return [
+      Math.round(a[0] + (b[0] - a[0]) * u),
+      Math.round(a[1] + (b[1] - a[1]) * u),
+      Math.round(a[2] + (b[2] - a[2]) * u)
+    ];
+  }
+  function rgbToHex(rgb) {
+    function h2(x) { return x.toString(16).padStart(2, '0'); }
+    return '#' + h2(rgb[0]) + h2(rgb[1]) + h2(rgb[2]);
+  }
+  function heatColor(p, equalShare, maxProb) {
+    const nearWhite = [248, 250, 252];
+    const slate = [203, 213, 225];
+    const deep = [29, 78, 216];
+    if (p <= equalShare) {
+      const t = equalShare > 0 ? p / equalShare : 0;
+      return rgbToHex(mixRgb(slate, nearWhite, t));
+    }
+    const span = Math.max(maxProb - equalShare, 1e-9);
+    const t = (p - equalShare) / span;
+    return rgbToHex(mixRgb(nearWhite, deep, t));
+  }
+
+  // ---------- Rendering ----------
+  function renderStatusPill() {
+    const pill = document.getElementById('statusPill');
+    if (!pill) return;
+    pill.classList.remove('balanced', 'skew', 'impossible', 'waiting');
+    let text = 'Waiting';
+    if (state.people.length < 3) {
+      text = 'Waiting';
+      pill.classList.add('waiting');
+    } else if (state.impossible) {
+      text = 'Impossible';
+      pill.classList.add('impossible');
+    } else if (state.audit) {
+      let skewed;
+      if (state.audit.exact) {
+        skewed = state.audit.maxDeviation > 0.02;
+      } else {
+        const p = state.audit.equalShare;
+        const se = Math.sqrt(Math.max(0, p * (1 - p) / Math.max(1, state.audit.draws)));
+        const threshold = 3.5 * se;
+        skewed = state.audit.maxDeviation > threshold;
+      }
+      if (!skewed) {
+        text = 'Balanced';
+        pill.classList.add('balanced');
+      } else {
+        text = 'Constraint skew';
+        pill.classList.add('skew');
+      }
+    } else {
+      text = 'Constraint skew';
+      pill.classList.add('skew');
+    }
+    pill.textContent = text;
+  }
+
+  function renderControlRail() {
+    const rail = document.getElementById('controlRail');
+    if (!rail) return;
+
+    const peopleRows = state.people.map(function (p, i) {
+      return '' +
+        '<div class="list-item person-row">' +
+          '<input class="input name-input" data-person-name="' + i + '" value="' + escAttr(p.name) + '" aria-label="Person name">' +
+          '<input class="input note-input" data-person-note="' + i + '" value="' + escAttr(p.note || '') + '" placeholder="Wishlist note">' +
+          '<button type="button" class="btn tiny danger" data-remove-person="' + i + '">Remove</button>' +
+        '</div>';
+    }).join('');
+
+    const reasons = ['couple', 'roommates', 'last-year', 'other'];
+    const exclRows = state.exclusions.map(function (e, i) {
+      const opts = reasons.map(function (r) {
+        return '<option value="' + r + '"' + (e.reason === r ? ' selected' : '') + '>' + reasonLabel(r) + '</option>';
+      }).join('');
+      return '' +
+        '<div class="list-item exclusion-row">' +
+          '<span>' + esc(e.a) + ' – ' + esc(e.b) + '</span>' +
+          '<select data-excl-reason="' + i + '">' + opts + '</select>' +
+          '<button type="button" class="btn tiny danger" data-remove-excl="' + i + '">Remove</button>' +
+        '</div>';
+    }).join('');
+
+    const names = state.people.map(function (p) { return p.name; });
+    const optA = names.map(function (name, i) {
+      return '<option value="' + escAttr(name) + '"' + (i === 0 ? ' selected' : '') + '>' + esc(name) + '</option>';
+    }).join('');
+    const optB = names.map(function (name, i) {
+      return '<option value="' + escAttr(name) + '"' + (i === 1 ? ' selected' : '') + '>' + esc(name) + '</option>';
+    }).join('');
+    const disabled = names.length < 2 ? ' disabled' : '';
+
+    rail.innerHTML = '' +
+      '<div class="rail-section">' +
+        '<h3>People</h3>' +
+        peopleRows +
+        '<div class="add-row">' +
+          '<input class="input" id="newPersonName" placeholder="Add a person" aria-label="Add a person">' +
+          '<button type="button" class="btn" id="addPersonBtn">Add</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="rail-section">' +
+        '<h3>Exclusions</h3>' +
+        (exclRows || '<div class="muted" style="font-size:13px; margin-bottom:8px;">No exclusions yet.</div>') +
+        '<div class="add-excl">' +
+          '<select id="exclA" aria-label="Exclusion person A"' + disabled + '>' + optA + '</select>' +
+          '<select id="exclB" aria-label="Exclusion person B"' + disabled + '>' + optB + '</select>' +
+          '<select id="exclReason" class="full" aria-label="Exclusion reason">' +
+            '<option value="couple">Couple</option>' +
+            '<option value="roommates">Roommates</option>' +
+            '<option value="last-year">Last year</option>' +
+            '<option value="other">Other</option>' +
+          '</select>' +
+          '<button type="button" class="btn full" id="addExclBtn"' + disabled + '>Add exclusion</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="rail-section">' +
+        '<h3>Budget cap</h3>' +
+        '<input class="input" id="budgetInput" type="number" min="0" step="1" value="' + escAttr(state.budget) + '" aria-label="Budget cap in dollars">' +
+        '<div class="muted" style="font-size:12px; margin-top:4px;">Used on reveal links. Current cap: $' + esc(state.budget) + '</div>' +
+      '</div>' +
+      '<div class="rail-section">' +
+        '<div class="button-grid">' +
+          '<button type="button" class="btn primary full" id="runAuditBtn">Run fairness audit</button>' +
+          '<button type="button" class="btn full" id="lockDrawBtn">Lock draw</button>' +
+          '<button type="button" class="btn ghost" id="loadExampleBtn">Load example</button>' +
+          '<button type="button" class="btn ghost danger" id="clearBtn">Clear</button>' +
+        '</div>' +
+      '</div>';
+  }
+
+  function renderImpossibleBanner() {
+    const el = document.getElementById('impossibleBanner');
+    if (!el) return;
+    if (!state.impossible || state.people.length < 3) {
+      el.hidden = true;
+      el.innerHTML = '';
+      return;
+    }
+    el.hidden = false;
+    const w = state.impossible;
+    const S = w.S || [];
+    const T = w.T || [];
+    const fixes = [];
+    state.exclusions.forEach(function (e, idx) {
+      const connects = (S.indexOf(e.a) !== -1 && T.indexOf(e.b) === -1) ||
+                       (S.indexOf(e.b) !== -1 && T.indexOf(e.a) === -1);
+      if (connects) {
+        fixes.push('<button type="button" class="btn tiny" data-fix-excl="' + idx + '">Remove ' + reasonLabel(e.reason) + ': ' + esc(e.a) + '–' + esc(e.b) + '</button>');
+      }
+    });
+    el.innerHTML = '' +
+      '<div class="impossible-card">' +
+        '<strong>Impossible: these ' + S.length + ' givers (' + esc(S.join(', ')) + ') can only buy for ' + T.length + ' receivers (' + esc(T.join(', ') || 'none') + ').</strong>' +
+        '<div class="muted" style="margin-top:6px;">Remove an exclusion that would let this group reach a receiver outside it, or change the people list.</div>' +
+        '<div class="fix-row">' + (fixes.join('') || '<span class="muted">No single exclusion removal connects this set.</span>') + '</div>' +
+      '</div>';
+  }
+
+  function renderBigNumbers() {
+    const el = document.getElementById('bigNumbers');
+    if (!el) return;
+    const a = state.audit;
+    let validLabel = 'Valid draws';
+    let validValue = '—';
+    let validSub = 'Run an audit';
+    let maxValue = '—';
+    let maxSub = '';
+    let equalValue = '—';
+    let equalSub = '1/(n−1)';
+    let drawsValue = '—';
+    let drawsSub = 'uniform sampler';
+
+    if (!a && state.auditing && state.liveAcceptance != null) {
+      validLabel = 'Acceptance rate';
+      validValue = (state.liveAcceptance * 100).toFixed(2) + '%';
+      validSub = 'live rejection sampling';
+    }
+
+    if (a) {
+      if (a.exact) {
+        validLabel = 'Valid draws';
+        validValue = formatInt(a.validCount);
+        validSub = a.acceptance != null ? 'Acceptance ' + (a.acceptance * 100).toFixed(2) + '%' : '';
+        drawsValue = 'Exact (DP)';
+        drawsSub = 'subset DP marginals';
+      } else {
+        validLabel = 'Acceptance rate';
+        validValue = a.acceptance != null ? (a.acceptance * 100).toFixed(2) + '%' : '—';
+        validSub = 'rejection sampling';
+        drawsValue = formatInt(a.draws);
+        drawsSub = 'uniform sampler';
+      }
+      maxValue = (a.maxProb * 100).toFixed(1) + '%';
+      maxSub = 'equal share ' + (a.equalShare * 100).toFixed(1) + '%';
+      equalValue = (a.equalShare * 100).toFixed(2) + '%';
+    }
+
+    el.innerHTML = '' +
+      '<div class="big-card"><div class="big-label">' + validLabel + '</div><div class="big-value">' + validValue + '</div><div class="big-sub">' + esc(validSub) + '</div></div>' +
+      '<div class="big-card"><div class="big-label">Max pair probability</div><div class="big-value">' + maxValue + '</div><div class="big-sub">' + esc(maxSub) + '</div></div>' +
+      '<div class="big-card"><div class="big-label">Equal share</div><div class="big-value">' + equalValue + '</div><div class="big-sub">' + esc(equalSub) + '</div></div>' +
+      '<div class="big-card"><div class="big-label">Draws simulated</div><div class="big-value">' + drawsValue + '</div><div class="big-sub">' + esc(drawsSub) + '</div></div>';
+  }
+
+  function formatReceipt(hex) {
+    const h = String(hex || '').toUpperCase();
+    const groups = h.match(/.{1,8}/g) || [];
+    return groups.join(' ');
+  }
+
+  function renderLockedPanel() {
+    const el = document.getElementById('lockedPanel');
+    if (!el) return;
+    if (!state.locked) {
+      el.hidden = true;
+      el.innerHTML = '';
+      return;
+    }
+    el.hidden = false;
+    const L = state.locked;
+    const hash = L.sha256 || L.receipt || '';
+    const rows = L.rows.map(function (row, i) {
+      return '' +
+        '<tr>' +
+          '<td>' + esc(row.giver) + '</td>' +
+          '<td><code>' + esc(row.code) + '</code></td>' +
+          '<td><span class="link-text" title="' + escAttr(row.url) + '">Private link for ' + esc(row.giver) + '</span></td>' +
+          '<td><button type="button" class="btn tiny" data-copy-link="' + i + '">Copy link</button></td>' +
+        '</tr>';
+    }).join('');
+
+    el.innerHTML = '' +
+      '<div class="locked-head">' +
+        '<h2>Draw locked</h2>' +
+        '<div class="locked-actions">' +
+          '<button type="button" class="btn tiny" data-copy-proof="1">Copy proof JSON</button>' +
+          '<button type="button" class="btn tiny danger" data-clear-locked="1">Clear locked draw</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="receipt-row">' +
+        '<span class="muted" style="font-weight:600;">SHA-256</span>' +
+        '<span class="receipt-full">' + esc(formatReceipt(hash)) + '</span>' +
+        '<button type="button" class="btn tiny" data-copy-receipt="1">Copy</button>' +
+      '</div>' +
+      '<div class="muted" style="font-size:13px;">Full 64-hex commitment of assignment, budget, and random salt. Use Copy proof JSON for post-event verification.</div>' +
+      '<div class="table-wrap">' +
+        '<table>' +
+          '<thead><tr><th>Giver</th><th>Code</th><th>Reveal link</th><th></th></tr></thead>' +
+          '<tbody>' + rows + '</tbody>' +
+        '</table>' +
+      '</div>';
+  }
+
+  function renderTabs() {
+    const tabs = document.querySelectorAll('#chartTabs [data-tab]');
+    for (let i = 0; i < tabs.length; i++) {
+      const btn = tabs[i];
+      btn.classList.toggle('active', btn.getAttribute('data-tab') === state.activeTab);
+    }
+  }
+
+  function renderChart() {
+    const area = document.getElementById('chartArea');
+    if (!area) return;
+    hideTooltip();
+    const n = state.people.length;
+    if (n < 3) {
+      area.innerHTML = '<div class="prompt">Add at least 3 people to run a Secret Santa draw. FairDraw will check feasibility, sample valid draws uniformly, and show the resulting probabilities.</div>';
+      return;
+    }
+    if (state.impossible) {
+      area.innerHTML = '<div class="prompt">No valid draw exists for the current constraints. Use the fix buttons above, or change the people list.</div>';
+      return;
+    }
+    if (!state.audit) {
+      area.innerHTML = '<div class="prompt">Run the fairness audit to see probabilities.</div>';
+      return;
+    }
+    if (state.activeTab === 'matrix') renderMatrix(area);
+    else if (state.activeTab === 'deviation') renderDeviation(area);
+    else renderAlgorithm(area);
+  }
+
+  function renderMatrix(area) {
+    const a = state.audit;
+    const n = a.n;
+    const names = a.names;
+    const cell = n <= 8 ? 56 : (n <= 12 ? 46 : 34);
+    const labelW = 92;
+    const topH = 64;
+    const width = labelW + n * cell + 16;
+    const height = topH + n * cell + 16;
+
+    let maxI = -1;
+    let maxJ = -1;
+    let maxVal = -1;
+    for (let i = 0; i < n; i++) {
+      for (let j = 0; j < n; j++) {
+        if (a.allowed[i][j] && a.probs[i][j] > maxVal) {
+          maxVal = a.probs[i][j];
+          maxI = i;
+          maxJ = j;
+        }
+      }
+    }
+
+    const maxForColor = Math.max(a.maxProb, a.equalShare + 1e-9);
+    let cellsSvg = '';
+    for (let i = 0; i < n; i++) {
+      for (let j = 0; j < n; j++) {
+        const x = labelW + j * cell;
+        const y = topH + i * cell;
+        const allowed = a.allowed[i][j];
+        const p = allowed ? a.probs[i][j] : 0;
+        const fill = allowed ? heatColor(p, a.equalShare, maxForColor) : 'url(#hatch)';
+        const isMax = allowed && i === maxI && j === maxJ;
+        let textColor = '#111827';
+        if (allowed && p > a.equalShare) {
+          const t = (p - a.equalShare) / Math.max(a.maxProb - a.equalShare, 1e-9);
+          if (t > 0.62) textColor = '#FFFFFF';
+        }
+        const pct = n <= 12 && allowed
+          ? '<text x="' + (x + cell / 2) + '" y="' + (y + cell / 2 + 4) + '" text-anchor="middle" font-size="' + (cell < 50 ? 9 : 10) + '" fill="' + textColor + '" pointer-events="none">' + Math.round(p * 100) + '%</text>'
+          : '';
+        cellsSvg += '<rect class="matrix-cell' + (isMax ? ' max-cell' : '') + '" data-i="' + i + '" data-j="' + j + '" x="' + x + '" y="' + y + '" width="' + cell + '" height="' + cell + '" fill="' + fill + '" stroke="' + (isMax ? '#111827' : '#FFFFFF') + '" stroke-width="' + (isMax ? '2.5' : '1') + '" vector-effect="non-scaling-stroke"></rect>' + pct;
+      }
+    }
+
+    const topLabels = names.map(function (name, j) {
+      const x = labelW + j * cell + cell / 2;
+      const y = topH - 10;
+      return '<text x="' + x + '" y="' + y + '" transform="rotate(-45 ' + x + ' ' + y + ')" text-anchor="start" font-size="11" fill="#4B5563">' + esc(name) + '</text>';
+    }).join('');
+
+    const leftLabels = names.map(function (name, i) {
+      const y = topH + i * cell + cell / 2 + 4;
+      return '<text x="' + (labelW - 8) + '" y="' + y + '" text-anchor="end" font-size="11" fill="#111827">' + esc(name) + '</text>';
+    }).join('');
+
+    let note = 'Rows are givers, columns are receivers. Hatched cells are self or excluded. The outlined cell is the highest-probability pair. Hover a cell for details.';
+    if (a.exact) note += ' Exact marginals from forward-backward subset DP.';
+    if (!a.exact) note += ' Monte Carlo estimates with 95% CIs on hover.';
+    if (a.n > 12) note += ' For more than 12 people, exact fallback is unavailable; rejection sampling is used.';
+
+    area.innerHTML = '' +
+      '<div class="chart-scroll-wrap">' +
+        '<div class="chart-scroll">' +
+          '<svg width="' + width + '" height="' + height + '" viewBox="0 0 ' + width + ' ' + height + '" role="img" aria-label="Giver to receiver probability matrix">' +
+            '<defs>' +
+              '<pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">' +
+                '<rect width="6" height="6" fill="#F6F7F9"></rect>' +
+                '<line x1="0" y1="0" x2="0" y2="6" stroke="#E3E6EC" stroke-width="2"></line>' +
+              '</pattern>' +
+            '</defs>' +
+            topLabels +
+            leftLabels +
+            cellsSvg +
+            '<line id="crossRow" x1="' + labelW + '" y1="0" x2="' + (labelW + n * cell) + '" y2="0" stroke="#111827" stroke-width="1" stroke-dasharray="3 3" visibility="hidden" pointer-events="none"></line>' +
+            '<line id="crossCol" x1="0" y1="' + topH + '" x2="0" y2="' + (topH + n * cell) + '" stroke="#111827" stroke-width="1" stroke-dasharray="3 3" visibility="hidden" pointer-events="none"></line>' +
+          '</svg>' +
+        '</div>' +
+        '<div class="scroll-hint">Scroll →</div>' +
+      '</div>' +
+      '<div class="chart-note">' + esc(note) + '</div>';
+
+    const svg = area.querySelector('svg');
+    if (!svg) return;
+    const tooltip = document.getElementById('chartTooltip');
+    const crossRow = svg.querySelector('#crossRow');
+    const crossCol = svg.querySelector('#crossCol');
+    const cells = svg.querySelectorAll('.matrix-cell');
+
+    function moveTooltip(e) {
+      if (!tooltip || tooltip.hidden) return;
+      const pad = 12;
+      const rect = tooltip.getBoundingClientRect();
+      let left = e.clientX + pad;
+      let top = e.clientY + pad;
+      if (left + rect.width > window.innerWidth - 8) left = e.clientX - rect.width - pad;
+      if (top + rect.height > window.innerHeight - 8) top = e.clientY - rect.height - pad;
+      tooltip.style.left = Math.max(8, left) + 'px';
+      tooltip.style.top = Math.max(8, top) + 'px';
+    }
+
+    for (let c = 0; c < cells.length; c++) {
+      const cellEl = cells[c];
+      cellEl.addEventListener('mouseenter', function (e) {
+        const i = Number(cellEl.getAttribute('data-i'));
+        const j = Number(cellEl.getAttribute('data-j'));
+        const allowed = a.allowed[i][j];
+        const nameG = a.names[i];
+        const nameR = a.names[j];
+        const p = allowed ? a.probs[i][j] : 0;
+        const count = allowed ? a.counts[i][j] : 0;
+        let html = '<div><strong>' + esc(nameG) + ' → ' + esc(nameR) + '</strong></div>';
+        if (!allowed) {
+          html += '<div>Not allowed</div>';
+        } else if (a.exact) {
+          html += '<div>Exact ' + (p * 100).toFixed(2) + '%</div>' +
+                  '<div>Forward-backward subset DP</div>' +
+                  '<div>Equal share ' + (a.equalShare * 100).toFixed(2) + '%</div>';
+        } else {
+          const ci = ci95(p, a.draws);
+          html += '<div>Observed ' + (p * 100).toFixed(2) + '%</div>' +
+                  '<div>' + count + ' / ' + a.draws + ' draws</div>' +
+                  '<div>95% CI ' + (ci.lo * 100).toFixed(2) + '%–' + (ci.hi * 100).toFixed(2) + '%</div>' +
+                  '<div>Equal share ' + (a.equalShare * 100).toFixed(2) + '%</div>';
+        }
+        tooltip.innerHTML = html;
+        tooltip.hidden = false;
+        moveTooltip(e);
+        const cx = labelW + j * cell + cell / 2;
+        const cy = topH + i * cell + cell / 2;
+        crossRow.setAttribute('x1', labelW);
+        crossRow.setAttribute('x2', labelW + n * cell);
+        crossRow.setAttribute('y1', cy);
+        crossRow.setAttribute('y2', cy);
+        crossRow.setAttribute('visibility', 'visible');
+        crossCol.setAttribute('x1', cx);
+        crossCol.setAttribute('x2', cx);
+        crossCol.setAttribute('y1', topH);
+        crossCol.setAttribute('y2', topH + n * cell);
+        crossCol.setAttribute('visibility', 'visible');
+      });
+      cellEl.addEventListener('mousemove', moveTooltip);
+      cellEl.addEventListener('mouseleave', function () {
+        if (tooltip) { tooltip.hidden = true; tooltip.innerHTML = ''; }
+        crossRow.setAttribute('visibility', 'hidden');
+        crossCol.setAttribute('visibility', 'hidden');
+      });
+    }
+  }
+
+  function renderDeviation(area) {
+    const a = state.audit;
+    const names = a.names;
+    const allPairs = [];
+    for (let i = 0; i < a.n; i++) {
+      for (let j = 0; j < a.n; j++) {
+        if (a.allowed[i][j]) {
+          const p = a.probs[i][j];
+          allPairs.push({
+            i: i, j: j,
+            p: p,
+            count: a.counts[i][j],
+            dev: p - a.equalShare,
+            label: names[i] + ' → ' + names[j]
+          });
+        }
+      }
+    }
+    if (!allPairs.length) {
+      area.innerHTML = '<div class="prompt">No allowed pairs to show.</div>';
+      return;
+    }
+    let selected;
+    let limited = false;
+    if (allPairs.length > 24) {
+      limited = true;
+      selected = allPairs.slice().sort(function (x, y) {
+        return Math.abs(y.dev) - Math.abs(x.dev);
+      }).slice(0, 24);
+      selected.sort(function (x, y) { return y.p - x.p; });
+    } else {
+      selected = allPairs.slice().sort(function (x, y) { return y.p - x.p; });
+    }
+
+    const ciList = [];
+    let maxP = a.equalShare;
+    for (let k = 0; k < selected.length; k++) {
+      const ci = ci95(selected[k].p, a.draws);
+      ciList.push(ci);
+      if (selected[k].p > maxP) maxP = selected[k].p;
+      if (ci.hi > maxP) maxP = ci.hi;
+    }
+    maxP = Math.max(maxP * 1.12, 0.01);
+
+    const labelW = 150;
+    const plotW = 520;
+    const rightM = 70;
+    const topH = 50;
+    const rowH = 26;
+    const barH = 14;
+    const width = labelW + plotW + rightM + 20;
+    const height = topH + selected.length * rowH + 34;
+    const xEq = labelW + (a.equalShare / maxP) * plotW;
+
+    let rowsSvg = '';
+    for (let k = 0; k < selected.length; k++) {
+      const item = selected[k];
+      const y = topH + k * rowH;
+      const w = Math.max(0, (item.p / maxP) * plotW);
+      const ci = ciList[k];
+      const xLo = labelW + (ci.lo / maxP) * plotW;
+      const xHi = labelW + (ci.hi / maxP) * plotW;
+      const yc = y + barH / 2;
+      rowsSvg += '' +
+        '<text x="' + (labelW - 8) + '" y="' + (y + barH - 2) + '" text-anchor="end" font-size="12" fill="#111827">' + esc(item.label) + '</text>' +
+        '<rect x="' + labelW + '" y="' + y + '" width="' + w.toFixed(2) + '" height="' + barH + '" rx="2" fill="#1D4ED8"></rect>' +
+        '<line x1="' + xLo.toFixed(2) + '" y1="' + yc + '" x2="' + xHi.toFixed(2) + '" y2="' + yc + '" stroke="#111827" stroke-width="1.2"></line>' +
+        '<line x1="' + xLo.toFixed(2) + '" y1="' + (yc - 4) + '" x2="' + xLo.toFixed(2) + '" y2="' + (yc + 4) + '" stroke="#111827" stroke-width="1.2"></line>' +
+        '<line x1="' + xHi.toFixed(2) + '" y1="' + (yc - 4) + '" x2="' + xHi.toFixed(2) + '" y2="' + (yc + 4) + '" stroke="#111827" stroke-width="1.2"></line>' +
+        '<text x="' + (xHi + 6).toFixed(2) + '" y="' + (y + barH - 2) + '" font-size="11" fill="#4B5563">' + (item.p * 100).toFixed(1) + '%</text>';
+    }
+
+    const note = (limited
+      ? 'Showing top 24 pairs by absolute deviation from equal share, sorted by probability.'
+      : 'All allowed pairs, sorted by probability.') +
+      (a.exact ? ' Exact DP probabilities.' : ' Monte Carlo estimates.') +
+      ' Dashed vertical line is 1/(n−1) = ' + (a.equalShare * 100).toFixed(2) + '%. Whiskers are 95% CI.';
+
+    area.innerHTML = '' +
+      '<div class="chart-scroll-wrap">' +
+        '<div class="chart-scroll">' +
+          '<svg width="' + width + '" height="' + height + '" viewBox="0 0 ' + width + ' ' + height + '" role="img" aria-label="Pair deviation from equal share">' +
+            '<line x1="' + labelW + '" y1="40" x2="' + (labelW + plotW) + '" y2="40" stroke="#E3E6EC" stroke-width="1"></line>' +
+            '<line x1="' + xEq.toFixed(2) + '" y1="34" x2="' + xEq.toFixed(2) + '" y2="' + (height - 22) + '" stroke="#4B5563" stroke-width="1.4" stroke-dasharray="4 4"></line>' +
+            '<text x="' + (xEq + 5).toFixed(2) + '" y="28" font-size="11" fill="#4B5563">equal share ' + (a.equalShare * 100).toFixed(2) + '%</text>' +
+            rowsSvg +
+            '<line x1="' + labelW + '" y1="' + (height - 22) + '" x2="' + (labelW + plotW) + '" y2="' + (height - 22) + '" stroke="#E3E6EC" stroke-width="1"></line>' +
+          '</svg>' +
+        '</div>' +
+        '<div class="scroll-hint">Scroll →</div>' +
+      '</div>' +
+      '<div class="chart-note">' + esc(note) + '</div>';
+  }
+
+  function renderAlgorithm(area) {
+    const a = state.audit;
+    if (!a.naiveCounts) {
+      area.innerHTML = '<div class="prompt">Run the fairness audit to compare the uniform and naive samplers. Both run 2000 draws.<br><button type="button" class="btn primary" data-run-audit="1" style="margin-top:10px;">Run fairness audit</button></div>';
+      return;
+    }
+    const names = a.names;
+    const pairs = [];
+    for (let i = 0; i < a.n; i++) {
+      for (let j = 0; j < a.n; j++) {
+        if (a.allowed[i][j]) {
+          const u = a.probs[i][j];
+          const nv = a.naiveProbs[i][j];
+          pairs.push({
+            i: i, j: j,
+            u: u,
+            n: nv,
+            diff: Math.abs(nv - u),
+            label: names[i] + ' → ' + names[j]
+          });
+        }
+      }
+    }
+    if (!pairs.length) {
+      area.innerHTML = '<div class="prompt">No allowed pairs to compare.</div>';
+      return;
+    }
+    const top = pairs.slice().sort(function (x, y) { return y.diff - x.diff; }).slice(0, 8);
+
+    const uDev = a.maxDeviation;
+    const nDev = a.naiveMaxDeviation || 0;
+    const maxGap = pairs.length ? Math.max.apply(null, pairs.map(function (p) { return p.diff; })) : 0;
+
+    let maxP = a.equalShare;
+    for (let k = 0; k < top.length; k++) maxP = Math.max(maxP, top[k].u, top[k].n);
+    maxP = Math.max(maxP * 1.12, 0.01);
+
+    const labelW = 160;
+    const plotW = 460;
+    const rightM = 90;
+    const topH = 54;
+    const rowH = 38;
+    const barH = 11;
+    const width = labelW + plotW + rightM + 20;
+    const height = topH + top.length * rowH + 34;
+    const xEq = labelW + (a.equalShare / maxP) * plotW;
+
+    let rowsSvg = '';
+    for (let k = 0; k < top.length; k++) {
+      const item = top[k];
+      const y = topH + k * rowH;
+      const wu = Math.max(0, (item.u / maxP) * plotW);
+      const wn = Math.max(0, (item.n / maxP) * plotW);
+      rowsSvg += '' +
+        '<text x="' + (labelW - 8) + '" y="' + (y + 15) + '" text-anchor="end" font-size="12" fill="#111827">' + esc(item.label) + '</text>' +
+        '<rect x="' + labelW + '" y="' + y + '" width="' + wu.toFixed(2) + '" height="' + barH + '" rx="2" fill="#1D4ED8"></rect>' +
+        '<rect x="' + labelW + '" y="' + (y + barH + 3) + '" width="' + wn.toFixed(2) + '" height="' + barH + '" rx="2" fill="#B45309"></rect>' +
+        '<text x="' + (labelW + plotW + 8) + '" y="' + (y + 10) + '" font-size="10" fill="#4B5563">' + (item.u * 100).toFixed(1) + '% / ' + (item.n * 100).toFixed(1) + '%</text>';
+    }
+
+    area.innerHTML = '' +
+      '<div class="algo-summary">' +
+        '<div><div class="muted">Uniform: max gap from equal share</div><div class="big-small">' + (uDev * 100).toFixed(2) + ' pp</div><div class="muted">' + (a.exact ? 'exact constraint skew' : 'caused by your exclusions') + '</div></div>' +
+        '<div><div class="muted">Naive: max gap from equal share</div><div class="big-small">' + (nDev * 100).toFixed(2) + ' pp</div><div class="muted">exclusions + algorithm bias</div></div>' +
+        '<div><div class="muted">Largest naive-vs-uniform gap</div><div class="big-small">' + (maxGap * 100).toFixed(2) + ' pp</div><div class="muted">pure algorithm bias</div></div>' +
+      '</div>' +
+      '<div class="chart-scroll-wrap">' +
+        '<div class="chart-scroll">' +
+          '<svg width="' + width + '" height="' + height + '" viewBox="0 0 ' + width + ' ' + height + '" role="img" aria-label="Uniform and naive sampler comparison">' +
+            '<rect x="' + labelW + '" y="15" width="10" height="10" fill="#1D4ED8"></rect>' +
+            '<text x="' + (labelW + 16) + '" y="24" font-size="11" fill="#4B5563">Uniform</text>' +
+            '<rect x="' + (labelW + 86) + '" y="15" width="10" height="10" fill="#B45309"></rect>' +
+            '<text x="' + (labelW + 102) + '" y="24" font-size="11" fill="#4B5563">Naive</text>' +
+            '<line x1="' + xEq.toFixed(2) + '" y1="34" x2="' + xEq.toFixed(2) + '" y2="' + (height - 22) + '" stroke="#4B5563" stroke-width="1.4" stroke-dasharray="4 4"></line>' +
+            '<text x="' + (xEq + 5).toFixed(2) + '" y="42" font-size="11" fill="#4B5563">equal share ' + (a.equalShare * 100).toFixed(2) + '%</text>' +
+            rowsSvg +
+            '<line x1="' + labelW + '" y1="' + (height - 22) + '" x2="' + (labelW + plotW) + '" y2="' + (height - 22) + '" stroke="#E3E6EC" stroke-width="1"></line>' +
+          '</svg>' +
+        '</div>' +
+        '<div class="scroll-hint">Scroll →</div>' +
+      '</div>' +
+      '<div class="chart-note">Top 8 pairs by absolute difference between naive and uniform. ' + (a.exact ? 'Uniform bars are exact DP marginals; naive bars are 2,000 simulated draws.' : 'Both samplers use 2,000 simulated draws.') + ' The naive sampler uses a fixed giver order with shuffled candidates, so its first-found solution distribution is biased.</div>';
+  }
+
+  function renderAll() {
+    renderStatusPill();
+    renderControlRail();
+    renderImpossibleBanner();
+    renderBigNumbers();
+    renderLockedPanel();
+    renderTabs();
+    renderChart();
+  }
+
+  // ---------- Refresh / audit / lock ----------
+  function refresh(options) {
+    options = options || {};
+    auditToken++;
+    state.auditing = false;
+    state.liveAcceptance = null;
+    sanitizeState();
+
+    const n = state.people.length;
+    if (n < 3) {
+      state.impossible = null;
+      state.audit = null;
+      state.witness = null;
+      setStatusStrip('Add at least 3 people to run a draw.');
+    } else {
+      const witness = hallWitness(state.people, state.exclusions);
+      state.witness = witness;
+      if (!witness.feasible) {
+        state.impossible = witness;
+        state.audit = null;
+        setStatusStrip('No valid draw. Remove an exclusion from the banner.');
+      } else {
+        state.impossible = null;
+        if (options.reaudit || !state.audit || state.audit.n !== n) {
+          const audit = runAuditSync(state.people, state.exclusions, { draws: 2000, includeNaive: true });
+          state.audit = audit;
+          if (audit && audit.exact) {
+            setStatusStrip('Exact audit complete: subset DP + 2000 naive draws.');
+          } else {
+            setStatusStrip('Audit complete: 2000 uniform + 2000 naive draws.');
+          }
+        }
+      }
+    }
+    renderAll();
+  }
+
+  function runAuditChunked() {
+    if (state.auditing) return;
+    if (state.people.length < 3) {
+      setStatusStrip('Add at least 3 people first.');
+      return;
+    }
+    const people = state.people.map(function (p) { return { name: p.name, note: p.note }; });
+    const exclusions = state.exclusions.map(function (e) { return { a: e.a, b: e.b, reason: e.reason }; });
+    const witness = hallWitness(people, exclusions);
+    if (!witness.feasible) {
+      state.impossible = witness;
+      state.audit = null;
+      renderAll();
+      setStatusStrip('No valid draw. Remove an exclusion from the banner.');
+      return;
+    }
+
+    const draws = 2000;
+    const names = normalizePeople(people);
+    const n = names.length;
+
+    if (n <= 12) {
+      auditToken++;
+      state.auditing = false;
+      state.liveAcceptance = null;
+      const audit = runAuditSync(people, exclusions, { draws: draws, includeNaive: true });
+      if (!audit) {
+        setStatusStrip('No valid draw.');
+        return;
+      }
+      state.audit = audit;
+      state.impossible = null;
+      setStatusStrip('Exact audit complete: subset DP + 2000 naive draws.');
+      renderAll();
+      return;
+    }
+
+    const uSampler = createUniformSampler(people, exclusions);
+    if (uSampler.mode === 'impossible') {
+      setStatusStrip('No valid draw.');
+      return;
+    }
+    const nSampler = createNaiveSampler(people, exclusions);
+    const counts = [];
+    const naiveCounts = [];
+    for (let i = 0; i < n; i++) {
+      counts.push(new Array(n).fill(0));
+      naiveCounts.push(new Array(n).fill(0));
+    }
+
+    const token = ++auditToken;
+    state.auditing = true;
+    state.audit = null;
+    state.liveAcceptance = null;
+    renderBigNumbers();
+    let u = 0;
+    let na = 0;
+    const chunkU = n > 10 ? 25 : 40;
+    const chunkN = n > 10 ? 8 : 20;
+    setStatusStrip('Simulating 0 / ' + (draws * 2) + ' draws.');
+
+    function step() {
+      if (token !== auditToken) {
+        state.auditing = false;
+        return;
+      }
+      let cu = 0;
+      while (cu < chunkU && u < draws) {
+        const assign = uSampler.sampleIndices();
+        if (assign) {
+          for (let i = 0; i < n; i++) counts[i][assign[i]]++;
+        }
+        u++;
+        cu++;
+      }
+      let cn = 0;
+      while (cn < chunkN && na < draws) {
+        const assign = nSampler.sampleIndices();
+        if (assign) {
+          for (let i = 0; i < n; i++) naiveCounts[i][assign[i]]++;
+        }
+        na++;
+        cn++;
+      }
+      state.liveAcceptance = uSampler.attempts > 0 ? uSampler.accepted / uSampler.attempts : null;
+      renderBigNumbers();
+      const accText = state.liveAcceptance != null ? ' · acceptance ' + (state.liveAcceptance * 100).toFixed(2) + '%' : '';
+      setStatusStrip('Simulating ' + (u + na) + ' / ' + (draws * 2) + ' draws' + accText + '.');
+      if (u < draws || na < draws) {
+        requestAnimationFrame(step);
+      } else {
+        let acceptance = uSampler.acceptance;
+        if (acceptance == null) {
+          const attempts = uSampler.attempts;
+          const accepted = uSampler.accepted;
+          acceptance = attempts > 0 ? accepted / attempts : null;
+        }
+        const audit = buildAuditResult(names, uSampler.allowed, counts, draws, {
+          validCount: uSampler.validCount,
+          acceptance: acceptance,
+          mode: uSampler.mode,
+          naiveCounts: naiveCounts
+        });
+        state.audit = audit;
+        state.auditing = false;
+        state.liveAcceptance = acceptance;
+        setStatusStrip('Audit complete: ' + draws + ' uniform + ' + draws + ' naive draws.');
+        renderAll();
+      }
+    }
+    requestAnimationFrame(step);
+  }
+
+  function revealCode(receipt, giver, receiver) {
+    return sha256('FairDraw-reveal|' + receipt + '|' + giver + '|' + receiver).slice(0, 6).toUpperCase();
+  }
+
+  function lockDraw() {
+    if (state.people.length < 3) {
+      setStatusStrip('Add at least 3 people before locking a draw.');
+      return;
+    }
+    const witness = hallWitness(state.people, state.exclusions);
+    if (!witness.feasible) {
+      state.impossible = witness;
+      state.audit = null;
+      renderAll();
+      setStatusStrip('No valid draw.');
+      return;
+    }
+
+    const rng = (window.crypto && crypto.getRandomValues) ? cryptoRandom : Math.random;
+    const sampler = createUniformSampler(state.people, state.exclusions, rng);
+    const assign = sampler.sampleIndices();
+    if (!assign) {
+      setStatusStrip('Could not generate a draw.');
+      return;
+    }
+
+    const names = state.people.map(function (p) { return p.name; });
+    const byName = new Map();
+    state.people.forEach(function (p) { byName.set(p.name, p); });
+    const assignment = assign.map(function (j) { return names[j]; });
+    const salt = randomHex(16);
+    const budget = state.budget;
+
+    const drawObj = {};
+    for (let i = 0; i < names.length; i++) drawObj[names[i]] = assignment[i];
+    const payload = { draw: drawObj, budget: budget, salt: salt };
+    const hash = sha256(JSON.stringify(payload));
+    const proof = { draw: drawObj, budget: budget, salt: salt, sha256: hash };
+
+    const rows = state.people.map(function (p, i) {
+      const giver = p.name;
+      const receiver = assignment[i];
+      const receiverPerson = byName.get(receiver);
+      const wishlist = receiverPerson ? (receiverPerson.note || '') : '';
+      const code = revealCode(hash, giver, receiver);
+
+      const plainData = {
+        giver: giver,
+        receiver: receiver,
+        budget: budget,
+        wishlist: wishlist,
+        receipt: hash
+      };
+      const chk = revealChecksum(plainData);
+      const plaintext = JSON.stringify({
+        giver: giver,
+        receiver: receiver,
+        budget: budget,
+        wishlist: wishlist,
+        receipt: hash,
+        chk: chk
+      });
+      const cipher = encryptReveal(plaintext, code);
+      const outerJson = JSON.stringify({ g: giver, c: cipher });
+      const outerB64 = bytesToBase64Url(new TextEncoder().encode(outerJson));
+      const url = location.href.split('#')[0] + '#r=' + outerB64;
+
+      return {
+        giver: giver,
+        receiver: receiver,
+        code: code,
+        url: url,
+        wishlist: wishlist,
+        budget: budget
+      };
+    });
+
+    state.locked = {
+      receipt: hash,
+      sha256: hash,
+      salt: salt,
+      assignment: assignment,
+      rows: rows,
+      budget: budget,
+      proof: proof
+    };
+    saveLockedState();
+    renderLockedPanel();
+    setStatusStrip('Draw locked. Share each reveal link and code separately.');
+  }
+
+  function loadExample() {
+    clearLockedStorage();
+    state = DEFAULT_STATE();
+    auditToken++;
+    state.auditing = false;
+    refresh({ reaudit: true });
+    setStatusStrip('Example loaded. Exact audit complete: subset DP + 2000 naive draws.');
+  }
+
+  function clearAll() {
+    clearLockedStorage();
+    state = {
+      people: [],
+      exclusions: [],
+      budget: 35,
+      audit: null,
+      locked: null,
+      impossible: null,
+      activeTab: 'matrix',
+      auditing: false,
+      witness: null,
+      liveAcceptance: null
+    };
+    auditToken++;
+    state.auditing = false;
+    renderAll();
+    setStatusStrip('Cleared. Add at least 3 people.');
+  }
+
+  // ---------- Verify proof ----------
+  function verifyProofFromInput() {
+    const input = document.getElementById('proofInput');
+    const res = document.getElementById('verifyResult');
+    if (!input || !res) return;
+    let proof;
+    try {
+      proof = JSON.parse(input.value);
+    } catch (e) {
+      res.textContent = 'Invalid JSON.';
+      res.className = 'verify-bad';
+      return;
+    }
+    if (!proof || !proof.draw || proof.budget == null || !proof.salt || !proof.sha256) {
+      res.textContent = 'Missing draw, budget, salt, or sha256.';
+      res.className = 'verify-bad';
+      return;
+    }
+    const payload = { draw: proof.draw, budget: proof.budget, salt: proof.salt };
+    const computed = sha256(JSON.stringify(payload));
+    const given = String(proof.sha256).toLowerCase();
+    if (computed === given) {
+      res.textContent = 'Match — receipt verified.';
+      res.className = 'verify-ok';
+    } else {
+      res.textContent = 'Mismatch — hash does not match.';
+      res.className = 'verify-bad';
+    }
+  }
+
+  // ---------- Reveal routing ----------
+  function renderRevealPrompt(data) {
+    const rs = document.getElementById('revealScreen');
+    rs.hidden = false;
+    rs.innerHTML = '' +
+      '<div class="reveal-card">' +
+        '<h1>Secret Santa reveal</h1>' +
+        '<p class="muted">For ' + esc(data.g) + '. Enter the 6-character code shared separately by the organizer.</p>' +
+        '<form id="revealForm" class="reveal-form">' +
+          '<input id="revealCode" class="input" maxlength="6" autocomplete="off" placeholder="6-character code" aria-label="6-character code">' +
+          '<button class="btn primary" type="submit">Reveal</button>' +
+        '</form>' +
+        '<div id="revealError" class="inline-error" hidden></div>' +
+        '<div id="revealResult" class="reveal-result" hidden></div>' +
+        '<p style="margin-top:18px;"><a href="#">Back to FairDraw</a></p>' +
+      '</div>';
+    const input = document.getElementById('revealCode');
+    if (input) input.focus();
+  }
+
+  function verifyRevealCode() {
+    if (!currentReveal) return;
+    const input = document.getElementById('revealCode');
+    const err = document.getElementById('revealError');
+    const res = document.getElementById('revealResult');
+    const code = (input && input.value ? input.value : '').trim().toUpperCase();
+    let plain = null;
+    try {
+      const json = decryptReveal(currentReveal.c, code);
+      plain = JSON.parse(json);
+      if (!plain || !plain.giver || !plain.receiver || !plain.receipt || !plain.chk) {
+        throw new Error('Invalid payload');
+      }
+      const expected = revealChecksum({
+        giver: plain.giver,
+        receiver: plain.receiver,
+        budget: plain.budget,
+        wishlist: plain.wishlist,
+        receipt: plain.receipt
+      });
+      if (plain.chk !== expected) throw new Error('Checksum mismatch');
+      if (currentReveal.g && plain.giver !== currentReveal.g) throw new Error('Giver mismatch');
+    } catch (e) {
+      if (err) {
+        err.hidden = false;
+        err.textContent = 'That code does not match this link.';
+      }
+      if (res) res.hidden = true;
+      return;
+    }
+
+    if (err) err.hidden = true;
+    if (res) {
+      res.hidden = false;
+      res.innerHTML = '' +
+        '<h2>You are buying for ' + esc(plain.receiver) + '</h2>' +
+        '<p><strong>Budget cap:</strong> $' + esc(String(plain.budget)) + '</p>' +
+        '<p><strong>Wishlist note:</strong> ' + esc(plain.wishlist || 'No note provided.') + '</p>' +
+        '<p class="muted">Receipt: <code>' + esc(formatReceipt(plain.receipt)) + '</code></p>';
+    }
+  }
+
+  function handleRoute() {
+    const app = document.getElementById('appMain');
+    const rs = document.getElementById('revealScreen');
+    const hash = location.hash || '';
+    if (!hash.startsWith('#r=')) {
+      app.hidden = false;
+      rs.hidden = true;
+      rs.innerHTML = '';
+      currentReveal = null;
+      return;
+    }
+    app.hidden = true;
+    rs.hidden = false;
+    try {
+      const raw = decodeURIComponent(hash.slice(3));
+      const bytes = base64UrlToBytes(raw);
+      const json = new TextDecoder().decode(bytes);
+      const data = JSON.parse(json);
+      if (!data || !data.g || !data.c) throw new Error('Invalid payload');
+      currentReveal = data;
+      renderRevealPrompt(data);
+    } catch (e) {
+      currentReveal = null;
+      rs.innerHTML = '' +
+        '<div class="reveal-card">' +
+          '<h1>Invalid reveal link</h1>' +
+          '<p class="muted">This link does not contain a valid FairDraw reveal payload.</p>' +
+          '<p><a href="#">Back to FairDraw</a></p>' +
+        '</div>';
+    }
+  }
+
+  // ---------- Events ----------
+  function addPersonFromInput() {
+    const input = document.getElementById('newPersonName');
+    if (!input) return;
+    const name = input.value.trim();
+    if (!name) return;
+    if (state.people.some(function (p) { return p.name === name; })) {
+      setStatusStrip('Names must be unique.');
+      return;
+    }
+    state.people.push({ name: name, note: '' });
+    clearLockedState(true);
+    refresh({ reaudit: true });
+    const again = document.getElementById('newPersonName');
+    if (again) again.focus();
+  }
+
+  function addExclusionFromInputs() {
+    const aEl = document.getElementById('exclA');
+    const bEl = document.getElementById('exclB');
+    const rEl = document.getElementById('exclReason');
+    if (!aEl || !bEl || !rEl) return;
+    const a = aEl.value;
+    const b = bEl.value;
+    const reason = rEl.value || 'other';
+    if (!a || !b || a === b) {
+      setStatusStrip('Choose two different people for an exclusion.');
+      return;
+    }
+    const key = [a, b].sort().join('|');
+    if (state.exclusions.some(function (e) { return [e.a, e.b].sort().join('|') === key; })) {
+      setStatusStrip('That exclusion already exists.');
+      return;
+    }
+    state.exclusions.push({ a: a, b: b, reason: reason });
+    clearLockedState(true);
+    refresh({ reaudit: true });
+  }
+
+  function setupEvents() {
+    const actionBar = document.getElementById('actionBar');
+    if (actionBar) {
+      actionBar.addEventListener('click', function (e) {
+        const btn = e.target.closest('button');
+        if (!btn) return;
+        const act = btn.getAttribute('data-action');
+        if (act === 'audit') runAuditChunked();
+        else if (act === 'lock') lockDraw();
+      });
+    }
+
+    const verifyBtn = document.getElementById('verifyProofBtn');
+    if (verifyBtn) verifyBtn.addEventListener('click', verifyProofFromInput);
+
+    const rail = document.getElementById('controlRail');
+    rail.addEventListener('click', function (e) {
+      const btn = e.target.closest('button');
+      if (!btn) return;
+      if (btn.hasAttribute('data-remove-person')) {
+        const idx = Number(btn.getAttribute('data-remove-person'));
+        const person = state.people[idx];
+        if (!person) return;
+        state.people.splice(idx, 1);
+        state.exclusions = state.exclusions.filter(function (ex) {
+          return ex.a !== person.name && ex.b !== person.name;
+        });
+        clearLockedState(true);
+        refresh({ reaudit: true });
+        return;
+      }
+      if (btn.hasAttribute('data-remove-excl')) {
+        const idx = Number(btn.getAttribute('data-remove-excl'));
+        if (!state.exclusions[idx]) return;
+        state.exclusions.splice(idx, 1);
+        clearLockedState(true);
+        refresh({ reaudit: true });
+        return;
+      }
+      if (btn.id === 'addPersonBtn') { addPersonFromInput(); return; }
+      if (btn.id === 'addExclBtn') { addExclusionFromInputs(); return; }
+      if (btn.id === 'runAuditBtn') { runAuditChunked(); return; }
+      if (btn.id === 'lockDrawBtn') { lockDraw(); return; }
+      if (btn.id === 'loadExampleBtn') { loadExample(); return; }
+      if (btn.id === 'clearBtn') { clearAll(); return; }
+    });
+
+    rail.addEventListener('change', function (e) {
+      const t = e.target;
+      if (!t) return;
+      if (t.hasAttribute('data-person-name')) {
+        const idx = Number(t.getAttribute('data-person-name'));
+        const oldName = state.people[idx] && state.people[idx].name;
+        const newName = t.value.trim();
+        if (!newName || state.people.some(function (p, i) { return i !== idx && p.name === newName; })) {
+          t.value = oldName || '';
+          setStatusStrip('Names must be unique and non-empty.');
+          return;
+        }
+        if (!oldName || oldName === newName) return;
+        state.people[idx].name = newName;
+        state.exclusions.forEach(function (ex) {
+          if (ex.a === oldName) ex.a = newName;
+          if (ex.b === oldName) ex.b = newName;
+        });
+        clearLockedState(true);
+        refresh({ reaudit: true });
+        return;
+      }
+      if (t.hasAttribute('data-excl-reason')) {
+        const idx = Number(t.getAttribute('data-excl-reason'));
+        if (state.exclusions[idx]) state.exclusions[idx].reason = t.value;
+        return;
+      }
+      if (t.id === 'budgetInput') {
+        const b = Number(t.value);
+        state.budget = isFinite(b) && b >= 0 ? b : 0;
+        clearLockedState(false);
+        return;
+      }
+    });
+
+    rail.addEventListener('input', function (e) {
+      const t = e.target;
+      if (!t) return;
+      if (t.hasAttribute('data-person-note')) {
+        const idx = Number(t.getAttribute('data-person-note'));
+        if (state.people[idx]) state.people[idx].note = t.value;
+        return;
+      }
+      if (t.id === 'budgetInput') {
+        const b = Number(t.value);
+        state.budget = isFinite(b) && b >= 0 ? b : 0;
+        return;
+      }
+    });
+
+    rail.addEventListener('keydown', function (e) {
+      if (e.target && e.target.id === 'newPersonName' && e.key === 'Enter') {
+        e.preventDefault();
+        addPersonFromInput();
+      }
+    });
+
+    document.getElementById('impossibleBanner').addEventListener('click', function (e) {
+      const btn = e.target.closest('[data-fix-excl]');
+      if (!btn) return;
+      const idx = Number(btn.getAttribute('data-fix-excl'));
+      if (!state.exclusions[idx]) return;
+      state.exclusions.splice(idx, 1);
+      clearLockedState(true);
+      refresh({ reaudit: true });
+    });
+
+    document.getElementById('chartTabs').addEventListener('click', function (e) {
+      const btn = e.target.closest('[data-tab]');
+      if (!btn) return;
+      state.activeTab = btn.getAttribute('data-tab');
+      renderTabs();
+      renderChart();
+    });
+
+    document.getElementById('chartArea').addEventListener('click', function (e) {
+      const btn = e.target.closest('[data-run-audit]');
+      if (btn) runAuditChunked();
+    });
+
+    document.getElementById('lockedPanel').addEventListener('click', function (e) {
+      const btn = e.target.closest('button');
+      if (!btn || !state.locked) return;
+      if (btn.hasAttribute('data-copy-receipt')) {
+        copyText(state.locked.sha256 || state.locked.receipt || '', btn);
+        return;
+      }
+      if (btn.hasAttribute('data-copy-proof')) {
+        const proof = state.locked.proof || {
+          draw: state.locked.draw || {},
+          budget: state.locked.budget,
+          salt: state.locked.salt,
+          sha256: state.locked.sha256 || state.locked.receipt
+        };
+        copyText(JSON.stringify(proof, null, 2), btn);
+        return;
+      }
+      if (btn.hasAttribute('data-clear-locked')) {
+        clearLockedState();
+        setStatusStrip('Locked draw cleared.');
+        return;
+      }
+      if (btn.hasAttribute('data-copy-link')) {
+        const idx = Number(btn.getAttribute('data-copy-link'));
+        if (state.locked.rows[idx]) copyText(state.locked.rows[idx].url, btn);
+      }
+    });
+
+    document.getElementById('revealScreen').addEventListener('submit', function (e) {
+      if (e.target && e.target.id === 'revealForm') {
+        e.preventDefault();
+        verifyRevealCode();
+      }
+    });
+
+    window.addEventListener('hashchange', handleRoute);
+  }
+
+  // ---------- Init ----------
+  function init() {
+    setupEvents();
+    restoreLockedState();
+
+    const witness = hallWitness(state.people, state.exclusions);
+    state.witness = witness;
+    if (witness.feasible) {
+      const audit = runAuditSync(state.people, state.exclusions, { draws: 2000, includeNaive: true });
+      state.audit = audit;
+      state.impossible = null;
+      if (audit && audit.exact) {
+        setStatusStrip('Exact audit complete: subset DP + 2000 naive draws.');
+      } else {
+        setStatusStrip('Audit complete: 2000 uniform + 2000 naive draws.');
+      }
+    } else {
+      state.impossible = witness;
+      state.audit = null;
+      setStatusStrip('No valid draw. Remove an exclusion from the banner.');
+    }
+
+    renderAll();
+    handleRoute();
+  }
+
+  // Expose the test surface.
+  window.__fairdraw = {
+    uniformSample: uniformSample,
+    naiveSample: naiveSample,
+    maxMatching: maxMatching,
+    hallWitness: hallWitness,
+    sha256: sha256,
+    runAuditSync: runAuditSync,
+    exactMarginals: exactMarginals
+  };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})();
+</script>
+</body>
+</html>
